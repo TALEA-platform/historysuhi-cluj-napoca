@@ -197,7 +197,7 @@ const englishLayerOverrides = {
       title: "Chronically hot areas",
       subtitle: "Places that rank among the city's areas with the highest surface temperature in many years",
       description:
-        "Shows how many times each point ranked within the **top 5% of areas with the highest surface temperature** in Cluj-Napoca. Here 'chronic' means a repeated critical condition in urban space, year after year.",
+        "Shows how many times each point ranked within the **top 10% of areas with the highest surface temperature** in Cluj-Napoca. Here 'chronic' means a repeated critical condition in urban space, year after year.",
       explanation:
         "Use it to identify places that often have the highest surface temperature in the city, even when they are not anomalous compared with their own history.",
       details: [
@@ -228,13 +228,13 @@ const englishLayerOverrides = {
       title: "Chronic heat and 2026 anomalies",
       subtitle: "Separates long-term critical areas from those that emerged in 2026",
       description:
-        "Crosses the top 5% of surface temperatures in 2026 with anomalies in the same year. It helps distinguish long-standing critical areas from those that emerged in the latest available year.",
+        "Crosses the top 10% of surface temperatures in 2026 with anomalies in the same year. It helps distinguish long-standing critical areas from those that emerged in the latest available year.",
       explanation:
         "Orange indicates chronic heat; purple indicates a 2026 anomaly; the darker colour indicates both conditions in the same location.",
       details: [
-        "Chronic means that the point falls within the **top 5% of areas with the highest surface temperature** of the selected year (2026).",
+        "Chronic means that the point falls within the **top 10% of areas with the highest surface temperature** of the selected year (2026).",
         "Anomalous 2026 means that in 2026 the point was **anomalous compared with its own history**.",
-        "The both class marks places that were already critical and in 2026 also behaved outside the norm.",
+        "The both class marks places in the 2026 top 10% that in the same year also behaved outside their norm.",
       ],
       inspectNote: "This class combines two readings: structural heat compared with the city and the 2026 anomaly compared with the point's own history.",
       legendTitle: "4 classes",
@@ -244,7 +244,7 @@ const englishLayerOverrides = {
       title: "Chronic heat and anomalous heat",
       subtitle: "Separates places that are always hot from those often anomalous",
       description:
-        "Crosses, for the full 2013-2026 period, how many times an area ranked in the **top 5% of areas with the highest surface temperature** and how many times it was **anomalous compared with its own history**.",
+        "Crosses, for the full 2013-2026 period, how many times an area ranked in the **top 10% of areas with the highest surface temperature** and how many times it was **anomalous compared with its own history**.",
       explanation:
         "",
       details: [
@@ -499,7 +499,7 @@ const romanianLayerOverrides = {
       title: "Cât de mult diferă 2026 de temperatura obișnuită",
       subtitle: "Cât de mult diferă 2026 de temperatura obișnuită a acestei zone",
       description:
-        "Arată unde 2026 s-a comportat diferit față de modelul obișnuit din 2013-2026. Nu răspunde la întrebarea „unde este cel mai cald?”, ci „unde a fost 2026 **anormal față de propria istorie**?”.",
+        "Arată unde 2026 s-a comportat diferit față de modelul obișnuit din 2013-2026. Nu răspunde la întrebarea „unde este cel mai cald?”, ci „unde a fost 2026 **anomal față de propria istorie**?”.",
       explanation:
         "Albastrul indică locuri cu temperatură sub modelul obișnuit, alb locuri în linie, roșu locuri peste modelul obișnuit. Fiecare punct este comparat cu propria istorie, nu cu restul orașului.",
       details: [
@@ -519,20 +519,20 @@ const romanianLayerOverrides = {
         "Citiți-o ca pe comportamentul obișnuit al suprafeței. O zonă industrială, o parcare mare sau o parte a centrului poate avea temperatură ridicată aici chiar fără anomalie.",
       details: [
         "Spre deosebire de stratul din Vizualizarea 1, aici nu citiți un an selectat, ci media a 14 veri.",
-        "Ajută la separarea căldurii obișnuite de căldura anormală.",
+        "Ajută la separarea căldurii obișnuite de căldura anomală.",
       ],
       legendTitle: "Media istorică 2013-2026",
       legend: ["istoric cea mai scăzută", "scăzută", "intermediară", "ridicată", "foarte ridicată", "istoric printre cele mai ridicate"],
     },
     persistenceTemporal: {
-      title: "Zone adesea anormale",
+      title: "Zone adesea anomale",
       subtitle: "Locuri care s-au încălzit peste modelul lor obișnuit în mai mulți ani",
       description:
         "Această hartă arată de câte ori o zonă a fost **anomală față de propria istorie**. Nu caută locurile care sunt mereu calde, ci locurile care uneori devin mai calde decât de obicei.",
       explanation:
         "O zonă poate fi foarte caldă și totuși să arate puține anomalii dacă este caldă aproape la fel în fiecare an.",
       details: [
-        "Numărul indică în câte veri acel punct a fost anormal față de el însuși.",
+        "Numărul indică în câte veri acel punct a fost anomal față de el însuși.",
         "Anomaliile rare nu înseamnă automat temperaturi scăzute; pot indica și temperaturi ridicate, dar stabile.",
       ],
       legendTitle: "Persistența anomaliilor",
@@ -540,15 +540,15 @@ const romanianLayerOverrides = {
       numericLegend: ["0", "1", "2", "3", "4", "5-6 ani"],
     },
     persistenceStructural: {
-      title: "Zone cronic fierbinți",
+      title: "Zone cronic calde",
       subtitle: "Locuri care se află în mulți ani printre zonele cu cea mai ridicată temperatură de suprafață",
       description:
-        "Arată de câte ori fiecare punct s-a aflat în **top 5% al zonelor cu cea mai ridicată temperatură de suprafață** din Cluj-Napoca. Aici „cronic” înseamnă o condiție critică repetată în spațiul urban.",
+        "Arată de câte ori fiecare punct s-a aflat în **top 10% al zonelor cu cea mai ridicată temperatură de suprafață** din Cluj-Napoca. Aici „cronic” înseamnă o condiție critică repetată în spațiul urban.",
       explanation:
-        "Folosiți-o pentru a identifica locurile care au adesea cele mai ridicate temperaturi de suprafață din oraș, chiar dacă nu sunt anormale față de propria istorie.",
+        "Folosiți-o pentru a identifica locurile care au adesea cele mai ridicate temperaturi de suprafață din oraș, chiar dacă nu sunt anomale față de propria istorie.",
       details: [
         "Numărul poate ajunge la 14 deoarece seria acoperă 14 veri, din 2013 până în 2026.",
-        "Comparați cu „Căldură cronică și căldură anormală” pentru a înțelege dacă starea critică este stabilă, recurentă sau ambele.",
+        "Comparați cu „Căldură cronică și căldură anomală” pentru a înțelege dacă starea critică este stabilă, recurentă sau ambele.",
       ],
       followUps: [
         { label: "Mergi la Prezența vegetației", view: "v3", stateKey: "view3Layer", layer: "ndvi" },
@@ -562,28 +562,29 @@ const romanianLayerOverrides = {
       title: "Căldură cronică și anomalii 2026",
       subtitle: "Separă zonele critice pe termen lung de cele apărute în 2026",
       description:
-        "Încrucișează căldura cronică multianuală cu anomalia din 2026. Ajută la distingerea zonelor critice vechi de cele care au apărut în ultimul an disponibil.",
+        "Combină zonele din top 10% al temperaturilor de suprafață din 2026 cu anomaliile din același an. Ajută la distingerea zonelor critice de lungă durată de cele apărute în ultimul an disponibil.",
       explanation:
         "Portocaliul indică căldură cronică; movul indică o anomalie 2026; culoarea mai închisă indică ambele condiții în aceeași locație.",
       legendTitle: "4 clase",
-      legend: ["fără model critic", "cronic", "anomalie 2026", "cronic și anormal"],
+      legend: ["fără model critic", "cronic", "anomalie 2026", "cronic și anomal"],
     },
     structuralVsTemporal: {
-      title: "Căldură cronică și căldură anormală",
-      subtitle: "Separă locurile mereu calde de cele adesea anormale",
+      title: "Căldură cronică și căldură anomală",
+      subtitle: "Separă locurile mereu calde de cele adesea anomale",
       description:
-        "Încrucișează, pentru perioada 2013-2026, de câte ori o zonă a fost în **top 5% al temperaturilor de suprafață** și de câte ori a fost **anomală față de propria istorie**.",
+        "Încrucișează, pentru perioada 2013-2026, de câte ori o zonă a fost în **top 10% al temperaturilor de suprafață** și de câte ori a fost **anomală față de propria istorie**.",
       details: [
         "Portocaliul crește cu anii de căldură cronică.",
-        "Movul crește cu anii de căldură anormală.",
+        "Movul crește cu anii de căldură anomală.",
         "Unde cele două condiții coexistă, culoarea este amestecată: indică atât criticitate structurală, cât și anomalii recurente.",
+        "Cronic ajunge la 14 ani deoarece seria acoperă 14 veri. Anomal ajunge la 6 ani deoarece acesta este maximul din datele actuale de persistență a anomaliilor.",
       ],
       followUps: [
         { label: "Mergi la Prezența vegetației", view: "v3", stateKey: "view3Layer", layer: "ndvi" },
         { label: "Mergi la Suprafețe reflectante", view: "v3", stateKey: "view3Layer", layer: "albedo" },
       ],
-      legendTitle: "Intensitate cronică/anormală",
-      legend: ["cronic: 1-14 ani", "anormal: 1-6 ani", "ambele: culori amestecate"],
+      legendTitle: "Intensitate cronică/anomală",
+      legend: ["cronic: 1-14 ani", "anomal: 1-6 ani", "ambele: culori amestecate"],
     },
   },
   view3Layers: {

@@ -58,36 +58,36 @@ export const legendRanges = {
   "uhei": {
     "range": [
       0.84,
-      2.27
+      2.32
     ],
     "numericLegend": [
       "0.84",
-      "1.55",
-      "2.27"
+      "1.58",
+      "2.32"
     ]
   },
   "hvi": {
     "range": [
       -0.95,
-      0.56
+      0.61
     ],
     "neutral": 0,
     "numericLegend": [
       "-0.95",
       "0",
-      "+0.56"
+      "+0.61"
     ]
   },
   "hri": {
     "range": [
-      -0.19,
-      0.6
+      -0.18,
+      0.67
     ],
     "neutral": 0,
     "numericLegend": [
-      "-0.19",
+      "-0.18",
       "0",
-      "+0.60"
+      "+0.67"
     ]
   },
   "ndvi": {

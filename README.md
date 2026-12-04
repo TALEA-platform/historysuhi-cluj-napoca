@@ -10,12 +10,13 @@ Live app: <https://talea.comune.bologna.it/historysuhi-cluj-napoca/>
 
 - [Overview](#overview)
 - [Data And Methods](#data-and-methods)
+- [Analysis Domain](#analysis-domain)
 - [Core Indicators](#core-indicators)
 - [Application Views](#application-views)
 - [Data Inventory](#data-inventory)
+- [Data Pipeline](#data-pipeline)
 - [Limitations](#limitations)
-- [Repository And Deployment](#repository-and-deployment)
-- [License](#license)
+- [Repository Layout](#repository-layout)
 
 ## Overview
 
@@ -27,25 +28,37 @@ The public interface is organized as a five-step narrative. Each step combines a
 
 ## Data And Methods
 
-All analytical data are extracted or computed from Google Earth Engine, then exported into [`webapp/data`](webapp/data) for static delivery by the React/Vite frontend. The webapp does not recompute the full geospatial pipeline; it renders exported rasters and vectors, with only lightweight display transforms where needed.
+Satellite composites are computed in Google Earth Engine; the HistorySUHI data pipeline (see [Data Pipeline](#data-pipeline)) derives every indicator from them and writes the files of [`webapp/data`](webapp/data), which the React/Vite frontend serves as static assets. The webapp does not recompute the geospatial pipeline; it renders the exported rasters and vectors, with only lightweight display transforms where needed.
 
-The Landsat-derived thermal layers use 30 m summer composites for 2013-2026. These support annual LST maps, climatology, anomaly, z-score, hotspot, persistence, and the temperature component of the synthetic indices. The standalone 2026 NDVI and albedo layers are derived from Sentinel-2 at 10 m; UHEI, HVI, and HRI remain at 30 m because they include Landsat temperature, with NDVI and albedo area-averaged from 10 m onto the thermal grid. In the previous (2025) release albedo came from Landsat at 30 m, so albedo, HRI, and UHEI values are not directly comparable with that release. The MODIS-derived layer uses a 1 km 2026 day-night product to describe the surface thermal range between daytime and nighttime observations.
+The Landsat-derived thermal layers use 30 m summer composites for 2013-2026. These support annual LST maps, climatology, anomaly, z-score, hotspot, persistence, and the temperature component of the synthetic indices. The standalone 2026 NDVI and albedo layers are derived from Sentinel-2 at 10 m; UHEI, HVI, and HRI remain at 30 m because they include Landsat temperature, with albedo area-averaged from 10 m onto the thermal grid and NDVI resampled bilinearly. The MODIS-derived layer uses a 1 km 2026 day-night product to describe the surface thermal range between daytime and nighttime observations.
+
+The seasonal window is June 1 to August 31. Unusable observations are masked: Landsat pixels flagged as dilated cloud, cirrus, cloud, cloud shadow or snow in `QA_PIXEL`, and Sentinel-2 pixels with a Cloud Score+ value below 0.6.
 
 The following sections describe how those outputs are used in the five application views. Formulas are placed near the view where they become part of the user interpretation.
+
+## Analysis Domain
+
+City-relative statistics use only the pixels whose centre lies inside the city boundary (`webapp/data/webapp_vectors/cluj-napoca_boundary_outline.geojson`). This is the rule of the clip of the published rasters, so every pixel that enters a statistic is a pixel shown on the map.
+
+- **Water included:** the 90th-percentile threshold of the structural hotspots, the mean and standard deviation of the spatial z-score, and the yearly hotspot shares in `csv_info/temporal_hotspot_summary.csv`. Water really lowers surface temperature, so it stays part of the city.
+- **Water excluded:** the minimum and maximum of the normalization of LST, NDVI and albedo for UHEI, HVI and HRI (see View 3).
+- Temporal anomalies compare each pixel with its own 2013-2026 history and do not depend on the domain.
+
+The indicators are therefore relative to the city: they show where it is hotter within Cluj-Napoca, not the heat island against the surrounding countryside, and their values are not comparable in absolute terms with other cities.
 
 ## Core Indicators
 
 | Indicator | What it describes | Resolution / scope | Main source |
 | --- | --- | --- | --- |
 | LST | Median summer land surface temperature | Landsat 30 m, 2013-2026 | `gee_lst/Cluj-Napoca_LST_{year}_summer_median_30m.tif` |
-| Spatial z-score | Within-year deviation from Cluj-Napoca's urban mean | Landsat 30 m, each year | Computed from yearly LST rasters |
+| Spatial z-score | Within-year deviation from the mean of the city | Landsat 30 m, each year | Computed from yearly LST rasters |
 | Climatology | Mean summer LST across 2013-2026 | Landsat 30 m | `webapp_rasters/climatology_mean_2013_2026_30m.tif` |
 | 2026 anomaly | 2026 LST compared with each pixel's own baseline | Landsat 30 m | `webapp_rasters/anomaly_2026_summer_30m.tif` |
-| Temporal persistence | Count of summers where a pixel is anomalous against its own history | Landsat 30 m, observed count 0-6 | `webapp_rasters/hotspot_temporal_persistence_2013_2026.tif` |
-| Structural persistence | Count of summers where a pixel is in the citywide top 5% LST | Landsat 30 m, count 0-14 | `webapp_rasters/hotspot_structural_persistence_2013_2026.tif` |
-| UHEI / HVI / HRI | Synthetic indices linking heat, vegetation, and albedo | Landsat 30 m, 2026 | `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI`, `HRI` |
-| NDVI | Vegetation presence and density | Sentinel-2 10 m, 2026 | `webapp_rasters/NDVI_2026_summer_10m.tif` |
-| Albedo | Fraction of sunlight reflected by the surface | Sentinel-2 10 m, 2026 | `webapp_rasters/Albedo_2026_summer_10m.tif` |
+| Temporal persistence | Count of summers where a pixel is anomalous against its own history | Landsat 30 m, count 0-14 (observed maximum 6) | `webapp_rasters/hotspot_temporal_persistence_2013_2026.tif` |
+| Structural persistence | Count of summers where a pixel is in the citywide top 10% LST | Landsat 30 m, count 0-14 | `webapp_rasters/hotspot_structural_persistence_2013_2026.tif` |
+| UHEI / HVI / HRI | Synthetic indices linking heat, vegetation, and albedo; water pixels have no value | Landsat 30 m, 2026 | `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI`, `HRI` |
+| NDVI | Vegetation presence and density: ratio of the summer median reflectances B8 and B4 | Sentinel-2 10 m, 2026; resampled to 30 m for the indices | `webapp_rasters/NDVI_2026_summer_10m.tif` |
+| Albedo | Fraction of sunlight reflected by the surface: broadband albedo (Bonafoni & Sekertekin 2020), summer mean of the per-scene albedo | Sentinel-2 10 m, 2026; area-averaged to 30 m for the indices | `webapp_rasters/Albedo_2026_summer_10m.tif` |
 | Day-night delta | Surface temperature range between day and night | MODIS 1 km, 2026 | `csv_info/albedo_deltalst_2026_1km_pairs.csv` (map) |
 | Zonal metrics | Mean values by cartier | 28 cartiere | `webapp_vectors/districts_enriched_2026.geojson`, `src/data/districts.js` |
 
@@ -77,6 +90,7 @@ This view reads the annual surface temperature archive. Its logic is: first show
 - **What it calculates:** how far each pixel is above or below Cluj-Napoca's average in the same year.
 - **Formula:**  
   $$z_s(x,y,t) = \frac{L(x,y,t) - \mu_C(t)}{\sigma_C(t)}$$
+- **Domain:** $\mu_C(t)$ and $\sigma_C(t)$ are the mean and standard deviation of the year's LST over the pixels of the city, water included.
 - **How to read it:** this is not a temperature in degrees. `0` means close to the citywide mean for that year, positive values are warmer than the city average, and negative values are cooler. It is useful for reading internal asymmetries within a year, not absolute change between years.
 
 **Temporal anomaly overlay**
@@ -84,7 +98,7 @@ This view reads the annual surface temperature archive. Its logic is: first show
 - **What it calculates:** whether a pixel is unusually hot compared with its own 2013-2026 behavior.
 - **Formula:**  
   $$z_t(x,y,t) = \frac{L(x,y,t) - \mu_P(x,y)}{\sigma_P(x,y)}$$
-  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) \geq 1.0\right]$$
+  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) > 1.0\right]$$
 - **How to read it:** the overlay does not simply mark the hottest surfaces. It marks places where the selected year is high relative to that same pixel's normal behavior.
 
 Main data: `gee_lst/Cluj-Napoca_LST_{year}_summer_median_30m.tif`, `hotspots/hotspot_temporal_{year}_zgt1p0.tif`, `csv_info/LST_yearly_input_summary_median_30m.csv`.
@@ -97,7 +111,8 @@ This view shifts from single-year reading to the full 2013-2026 history. The seq
 
 - **What it calculates:** the long-term summer mean LST of each pixel.
 - **Formula:**  
-  $$\mu_P(x,y) = \frac{1}{N} \sum_{t=2013}^{2026} L(x,y,t), \qquad N = 14$$
+  $$\mu_P(x,y) = \frac{1}{N(x,y)} \sum_{t \in T(x,y)} L(x,y,t)$$
+- **Valid summers:** $T(x,y)$ are the summers 2013-2026 with a valid observation of the pixel and $N(x,y)$ their number; pixels with fewer than 3 valid summers have no climatology. $\sigma_P(x,y)$ is the standard deviation over the same summers.
 - **How to read it:** this layer is the local reference. A hot value here means a surface is habitually hot, not necessarily anomalous.
 
 **2026 anomaly**
@@ -109,17 +124,18 @@ This view shifts from single-year reading to the full 2013-2026 history. The seq
 
 **Structural persistence**
 
-- **What it calculates:** how many years a pixel was in the hottest 5% of Cluj-Napoca for that year.
+- **What it calculates:** how many years a pixel was in the hottest 10% of Cluj-Napoca for that year.
 - **Formula:**  
-  $$H_s(x,y,t) = \mathbb{1}\left[L(x,y,t) \geq P_{95}(L(\cdot,\cdot,t))\right]$$
+  $$H_s(x,y,t) = \mathbb{1}\left[L(x,y,t) > P_{90}(L(\cdot,\cdot,t))\right]$$
   $$P_s(x,y) = \sum_{t=2013}^{2026} H_s(x,y,t)$$
+- **Domain:** $P_{90}$ is the 90th percentile of the year's LST over the pixels of the city, water included, so every year flags 10% of the city.
 - **How to read it:** high values identify chronic heat locations: places that repeatedly rank among the city's hottest surfaces.
 
 **Temporal persistence**
 
 - **What it calculates:** how many years a pixel was unusually hot compared with its own history.
 - **Formula:**  
-  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) \geq 1.0\right]$$
+  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) > 1.0\right]$$
   $$P_t(x,y) = \sum_{t=2013}^{2026} H_t(x,y,t)$$
 - **How to read it:** high values identify places where heat behavior often departs from local normality. A place can be structurally hot but not temporally anomalous if it is hot in a stable, recurring way.
 
@@ -136,7 +152,7 @@ This view explains the 2026 physical context behind heat accumulation. All layer
 
 **Normalization step**
 
-- **What it calculates:** rescales each input layer inside Cluj-Napoca to a common 0-1 range before combining them.
+- **What it calculates:** rescales each input layer to a common 0-1 range before combining them. $\Omega$ is the set of pixels of the city, water excluded.
 - **Formula:**  
   $$X_{\mathrm{norm}}(x,y) = \frac{X(x,y) - \min_{\Omega} X}{\max_{\Omega} X - \min_{\Omega} X}$$
 - **How to read it:** normalization makes LST, NDVI, and Albedo comparable as index inputs. It does not change them into physical units.
@@ -163,11 +179,11 @@ This view explains the 2026 physical context behind heat accumulation. All layer
   $$\mathrm{HRI}(x,y) = L_{\mathrm{norm}}(x,y) - \alpha_{\mathrm{norm}}(x,y)$$
 - **How to read it:** positive values highlight places where high heat and low reflectance coincide. Albedo is the fraction of solar light reflected by the surface.
 
-The standalone NDVI and albedo maps keep the native 10 m Sentinel-2 grid. UHEI, HVI, and HRI stay on the 30 m Landsat thermal grid: before those indices are calculated, the 10 m cells are aggregated with an area mean, so the temperature component is not presented as if it had 10 m information.
+The standalone NDVI and albedo maps keep the native 10 m Sentinel-2 grid. UHEI, HVI, and HRI stay on the 30 m Landsat thermal grid: before those indices are calculated, the 10 m albedo cells are aggregated with an area mean and NDVI is resampled bilinearly, so the temperature component is not presented as if it had 10 m information.
 
 NDVI and Albedo remain available as standalone layers because the composite indices should be interpreted through their components.
 
-Main data: `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI_2026_summer_30m.tif`, `HRI_2026_summer_30m.tif`, `NDVI_2026_summer_10m.tif`, `Albedo_2026_summer_10m.tif`, `csv_info/composite_indices_2026_summary.csv`.
+Main data: `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI_2026_summer_30m.tif`, `HRI_2026_summer_30m.tif`, `NDVI_2026_summer_10m.tif`, `NDVI_2026_summer_30m.tif`, `Albedo_2026_summer_10m.tif`, `Albedo_2026_summer_30m.tif`, `water_mask_2026_30m.tif`, `csv_info/composite_indices_2026_summary.csv`.
 
 ### View 4: Giorno e notte
 
@@ -178,12 +194,13 @@ This view uses the coarser MODIS 1 km product to describe the 2026 day-night sur
 - **What it calculates:** the difference between daytime and nighttime MODIS LST for each 1 km cell.
 - **Formula:**  
   $$\Delta L(x,y) = L_{\mathrm{day}}(x,y) - L_{\mathrm{night}}(x,y)$$
+- **Composites:** $L_{\mathrm{day}}$ and $L_{\mathrm{night}}$ are the means of the MODIS MOD11A2 8-day composites starting between June 1 and August 31, 2026.
 - **Which cells are shown:** every 1 km cell that touches the city boundary, cut along the boundary on the map. Edge cells also include some area outside the city. Cells without a valid MODIS value (mostly water) are shown hatched as "no data". The map, the scatter plots, and the cell count in the view use the same cells.
 - **How to read it:** high values indicate a stronger day-night swing. Low values can indicate surfaces that retain heat, but they can also indicate areas that heat less during the day and therefore have less heat to lose at night.
 
 **Scatter relationships**
 
-- **What they calculate:** the relationship between day-night delta and either albedo or NDVI at the same 1 km cells.
+- **What they calculate:** the relationship between day-night delta and either albedo or NDVI at the same 1 km cells; the 30 m albedo and the 10 m NDVI are averaged over each cell.
 - **Formula:**  
   $$r = \frac{\sum_i (X_i - \bar{X})(\Delta L_i - \overline{\Delta L})}{\sqrt{\sum_i (X_i - \bar{X})^2}\sqrt{\sum_i (\Delta L_i - \overline{\Delta L})^2}}$$
 - **How to read it:** `X` is either albedo or NDVI. The correlation summarizes the direction and strength of the relationship; linked map/scatter selection keeps the statistical point tied to its geographic cell.
@@ -214,16 +231,29 @@ Main data: `webapp_vectors/districts_enriched_2026.geojson` (with `name` as the 
 
 ## Data Inventory
 
-The data directory is part of the delivered application because GitHub Pages serves the app as a static site. The main folders are:
+The data directory is part of the delivered application because the app is served as a static site. The main folders are:
 
 - `webapp/data/gee_lst/`: annual Landsat LST GeoTIFFs for 2013-2026, including median, mean, and valid-observation-count rasters.
-- `webapp/data/webapp_rasters/`: derived public map layers, including LST 2026, NDVI, Albedo, UHEI, HVI, HRI, climatology, anomaly, persistence, and day-night delta.
+- `webapp/data/webapp_rasters/`: derived public map layers, including LST 2026, NDVI, Albedo, UHEI, HVI, HRI, climatology, anomaly, persistence, day-night delta, and the water mask.
 - `webapp/data/hotspots/`: annual structural and temporal hotspot masks plus persistence and chronic/anomalous combinations.
 - `webapp/data/webapp_vectors/`: derived Cluj-Napoca boundary and enriched cartier polygons (with `name` property).
 - `webapp/data/csv_info/`: yearly statistics, hotspot summaries, composite-index summaries, and scatter-pair CSV files.
-- `webapp/data/csv_data_download/`: CSV metadata intended for user-facing data download or documentation.
+- `webapp/data/csv_data_download/`: Landsat scene list (date, satellite, share of valid pixels) and the monthly availability of the 2026 inputs.
 
 Two source files also act as data registries for the frontend: `webapp/src/data/layers.js` defines layer metadata and raster URLs, while `webapp/src/data/districts.js` stores the metrics of the 28 cartiere used in View 5 (generated by `npm run build:metrics`).
+
+## Data Pipeline
+
+The files of `webapp/data/` are produced by the notebook [`code/00_data_pipeline.ipynb`](https://github.com/TALEA-platform/historysuhi/blob/main/code/00_data_pipeline.ipynb) of the HistorySUHI repository, with the city preset `"Cluj-Napoca"`. The notebook writes the Google Earth Engine export script, checks the exports, computes every indicator with the analysis domain described above, verifies the results and packages them with the layout of `webapp/data/`. Its steps and requirements are described in the [HistorySUHI README](https://github.com/TALEA-platform/historysuhi#data-pipeline).
+
+- Inputs: Landsat 8/9 Collection 2 Level 2 LST 2013-2026, Sentinel-2 NDVI and albedo 2026, MODIS MOD11A2 day-night difference 2026, ESA WorldCover water mask, city boundary and the 28 cartiere.
+- Grid: EPSG:32634, download rectangle 23.47, 46.67, 23.74, 46.89 (longitude/latitude); 30 m grid 715 x 839 pixels, origin 688140 / 5196600; the 10 m albedo and water grids split each 30 m cell 3 x 3.
+
+After copying a new package into `webapp/data/`, rebuild the files the frontend derives from the data, from `webapp/`:
+
+- `npm run build:metrics`: area metrics in `src/data/districts.js`;
+- `npm run build:legends`: legend ranges in `src/data/legendRanges.js`;
+- `python scripts/build_yearly_stats.py`: yearly city statistics of View 1 in `src/data/yearlyStats.js`.
 
 ## Limitations
 
@@ -233,9 +263,9 @@ Satellite observation gaps are kept as no-data cells rather than interpolated. T
 
 Legend ranges are computed for each city (percentile clamping in `webapp/scripts/build_legend_ranges.mjs`, written to `webapp/src/data/legendRanges.js`), so colours are not comparable between the Marseille, Riga, Cluj-Napoca, and Bologna apps: compare values, not colours.
 
-The hotspot thresholds are analytical conventions: top 5% for structural heat and temporal z-score `>= 1.0` for temporal anomaly. The app does not include population density, vulnerability indices, building age, health outcomes, or social overlays, so policy interpretation should combine these maps with local demographic and environmental datasets.
+The hotspot thresholds are analytical conventions: top 10% for structural heat and temporal z-score `> 1.0` for temporal anomaly. The spatial z-score, the structural hotspots and UHEI, HVI and HRI are relative to the city (see Analysis Domain) and are not comparable in absolute terms with other cities. The app does not include population density, vulnerability indices, building age, health outcomes, or social overlays, so policy interpretation should combine these maps with local demographic and environmental datasets.
 
-## Repository And Deployment
+## Repository Layout
 
 The repository is a single React + Vite web application under `webapp/`. The key source areas are:
 
@@ -248,11 +278,7 @@ The repository is a single React + Vite web application under `webapp/`. The key
 - `webapp/scripts/`: utility scripts: distribution preparation, area metrics (`npm run build:metrics`), legend ranges (`npm run build:legends`), yearly statistics, and CSV pair generation.
 - `webapp/docs/`: logo and static documentation assets imported by the app.
 
-Generated or local-only paths include `webapp/node_modules/`, `webapp/dist/`, and local dev-server `*.log` files (all ignored by git). These are not analytical source files. The public app is deployed to GitHub Pages using the settings in `webapp/package.json`, `webapp/vite.config.js`, and `webapp/scripts/prepare-dist.mjs`; the build copies `webapp/data` into `dist/data`, writes `.nojekyll`, and creates a `404.html` route fallback. `npm run deploy` builds the app and publishes `dist/` to the `gh-pages` branch; the app is served at <https://talea.comune.bologna.it/historysuhi-cluj-napoca/>.
-
-## License
-
-This repository is released under the MIT License. See [`LICENSE`](LICENSE).
+Generated or local-only paths include `webapp/node_modules/`, `webapp/dist/`, and local dev-server `*.log` files (all ignored by git). These are not analytical source files.
 
 ---
 
@@ -266,12 +292,13 @@ Applicazione online: <https://talea.comune.bologna.it/historysuhi-cluj-napoca/>
 
 - [Panoramica](#panoramica)
 - [Dati e metodi](#dati-e-metodi)
+- [Dominio di calcolo](#dominio-di-calcolo)
 - [Indicatori principali](#indicatori-principali)
 - [Viste applicative](#viste-applicative)
 - [Inventario dei dati](#inventario-dei-dati)
+- [Pipeline dati](#pipeline-dati)
 - [Limiti](#limiti)
-- [Repository e deploy](#repository-e-deploy)
-- [Licenza](#licenza)
+- [Struttura del repository](#struttura-del-repository)
 
 ## Panoramica
 
@@ -283,25 +310,37 @@ L'interfaccia pubblica è organizzata come una narrazione in cinque passaggi. Og
 
 ## Dati e metodi
 
-Tutti i dati analitici sono estratti o calcolati da Google Earth Engine e poi esportati in [`webapp/data`](webapp/data) per essere serviti staticamente dal frontend React/Vite. La webapp non ricalcola l'intera pipeline geospaziale: visualizza raster e vettori esportati, con solo trasformazioni leggere necessarie alla visualizzazione.
+I compositi satellitari sono calcolati in Google Earth Engine; la pipeline dati di HistorySUHI (vedi [Pipeline dati](#pipeline-dati)) ne ricava tutti gli indicatori e scrive i file di [`webapp/data`](webapp/data), che il frontend React/Vite serve come asset statici. La webapp non ricalcola la pipeline geospaziale: visualizza raster e vettori esportati, con solo trasformazioni leggere necessarie alla visualizzazione.
 
-I layer termici derivati da Landsat usano compositi estivi a 30 m per il periodo 2013-2026. Questi alimentano mappe annuali di LST, climatologia, anomalie, z-score, hotspot, persistenza e la componente termica degli indici sintetici. I layer autonomi di NDVI e albedo 2026 derivano da Sentinel-2 a 10 m; UHEI, HVI e HRI restano a 30 m perché includono la temperatura Landsat, con NDVI e albedo mediati per area dalla griglia a 10 m a quella termica. Nella versione precedente (2025) l'albedo era Landsat a 30 m, quindi albedo, HRI e UHEI non sono direttamente confrontabili con quella versione. Il layer derivato da MODIS usa un prodotto giorno-notte 2026 a 1 km per descrivere l'escursione termica superficiale tra osservazioni diurne e notturne.
+I layer termici derivati da Landsat usano compositi estivi a 30 m per il periodo 2013-2026. Questi alimentano mappe annuali di LST, climatologia, anomalie, z-score, hotspot, persistenza e la componente termica degli indici sintetici. I layer autonomi di NDVI e albedo 2026 derivano da Sentinel-2 a 10 m; UHEI, HVI e HRI restano a 30 m perché includono la temperatura Landsat, con l'albedo mediato per area dalla griglia a 10 m a quella termica e l'NDVI ricampionato in modo bilineare. Il layer derivato da MODIS usa un prodotto giorno-notte 2026 a 1 km per descrivere l'escursione termica superficiale tra osservazioni diurne e notturne.
+
+La finestra stagionale va dal 1 giugno al 31 agosto. Le osservazioni non utilizzabili sono mascherate: pixel Landsat segnalati in `QA_PIXEL` come nube dilatata, cirro, nube, ombra di nube o neve, e pixel Sentinel-2 con Cloud Score+ inferiore a 0,6.
 
 Le sezioni successive descrivono come questi output vengono usati nelle cinque viste applicative. Le formule sono inserite vicino alla vista in cui diventano parte dell'interpretazione.
+
+## Dominio di calcolo
+
+Le statistiche relative alla città usano solo i pixel con il centro dentro il confine della città (`webapp/data/webapp_vectors/cluj-napoca_boundary_outline.geojson`). È la regola del ritaglio dei raster pubblicati, quindi ogni pixel che entra in una statistica è un pixel mostrato sulla mappa.
+
+- **Acqua inclusa:** la soglia del 90° percentile degli hotspot strutturali, media e deviazione standard dello z-score spaziale e le quote annue di hotspot in `csv_info/temporal_hotspot_summary.csv`. L'acqua abbassa davvero la temperatura di superficie, quindi resta parte della città.
+- **Acqua esclusa:** minimo e massimo della normalizzazione di LST, NDVI e albedo per UHEI, HVI e HRI (vedi Vista 3).
+- Le anomalie temporali confrontano ogni pixel con la propria storia 2013-2026 e non dipendono dal dominio.
+
+Gli indicatori sono quindi relativi alla città: mostrano dove fa più caldo dentro Cluj-Napoca, non l'isola di calore rispetto alla campagna circostante, e i loro valori non sono confrontabili in assoluto con quelli di altre città.
 
 ## Indicatori principali
 
 | Indicatore | Cosa descrive | Risoluzione / ambito | Sorgente principale |
 | --- | --- | --- | --- |
 | LST | Temperatura mediana estiva di superficie | Landsat 30 m, 2013-2026 | `gee_lst/Cluj-Napoca_LST_{year}_summer_median_30m.tif` |
-| Z-score spaziale | Scostamento dalla media urbana di Cluj-Napoca nello stesso anno | Landsat 30 m, ogni anno | Calcolato dai raster LST annuali |
+| Z-score spaziale | Scostamento dalla media della città nello stesso anno | Landsat 30 m, ogni anno | Calcolato dai raster LST annuali |
 | Climatologia | Media estiva LST 2013-2026 | Landsat 30 m | `webapp_rasters/climatology_mean_2013_2026_30m.tif` |
 | Anomalia 2026 | LST 2026 confrontata con il riferimento storico dello stesso pixel | Landsat 30 m | `webapp_rasters/anomaly_2026_summer_30m.tif` |
-| Persistenza temporale | Numero di estati in cui un pixel è anomalo rispetto alla propria storia | Landsat 30 m, conteggio osservato 0-6 | `webapp_rasters/hotspot_temporal_persistence_2013_2026.tif` |
-| Persistenza strutturale | Numero di estati in cui un pixel è nel top 5% LST della città | Landsat 30 m, conteggio 0-14 | `webapp_rasters/hotspot_structural_persistence_2013_2026.tif` |
-| UHEI / HVI / HRI | Indici sintetici che collegano caldo, vegetazione e albedo | Landsat 30 m, 2026 | `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI`, `HRI` |
-| NDVI | Presenza e densità della vegetazione | Sentinel-2 10 m, 2026 | `webapp_rasters/NDVI_2026_summer_10m.tif` |
-| Albedo | Quota di luce solare riflessa dalla superficie | Sentinel-2 10 m, 2026 | `webapp_rasters/Albedo_2026_summer_10m.tif` |
+| Persistenza temporale | Numero di estati in cui un pixel è anomalo rispetto alla propria storia | Landsat 30 m, conteggio 0-14 (massimo osservato 6) | `webapp_rasters/hotspot_temporal_persistence_2013_2026.tif` |
+| Persistenza strutturale | Numero di estati in cui un pixel è nel top 10% LST della città | Landsat 30 m, conteggio 0-14 | `webapp_rasters/hotspot_structural_persistence_2013_2026.tif` |
+| UHEI / HVI / HRI | Indici sintetici che collegano caldo, vegetazione e albedo; i pixel d'acqua non hanno valore | Landsat 30 m, 2026 | `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI`, `HRI` |
+| NDVI | Presenza e densità della vegetazione: rapporto tra le mediane estive delle riflettanze B8 e B4 | Sentinel-2 10 m, 2026; ricampionato a 30 m per gli indici | `webapp_rasters/NDVI_2026_summer_10m.tif` |
+| Albedo | Quota di luce solare riflessa dalla superficie: albedo a banda larga (Bonafoni e Sekertekin 2020), media estiva dell'albedo delle singole scene | Sentinel-2 10 m, 2026; mediato per area a 30 m per gli indici | `webapp_rasters/Albedo_2026_summer_10m.tif` |
 | Delta giorno-notte | Escursione della temperatura di superficie tra giorno e notte | MODIS 1 km, 2026 | `csv_info/albedo_deltalst_2026_1km_pairs.csv` (mappa) |
 | Metriche zonali | Valori medi per cartier | 28 cartiere | `webapp_vectors/districts_enriched_2026.geojson`, `src/data/districts.js` |
 
@@ -333,6 +372,7 @@ Questa vista legge l'archivio annuale della temperatura di superficie. La sua lo
 - **Cosa calcola:** quanto ogni pixel è sopra o sotto la media di Cluj-Napoca nello stesso anno.
 - **Formula:**  
   $$z_s(x,y,t) = \frac{L(x,y,t) - \mu_C(t)}{\sigma_C(t)}$$
+- **Dominio:** $\mu_C(t)$ e $\sigma_C(t)$ sono media e deviazione standard della LST dell'anno sui pixel della città, acqua inclusa.
 - **Come si legge:** non è una temperatura in gradi. `0` indica valori vicini alla media urbana dell'anno, valori positivi indicano superfici più calde della media urbana, valori negativi superfici più fresche. Serve per leggere le asimmetrie interne a un anno, non il cambiamento assoluto tra anni.
 
 **Overlay di anomalia temporale**
@@ -340,7 +380,7 @@ Questa vista legge l'archivio annuale della temperatura di superficie. La sua lo
 - **Cosa calcola:** se un pixel è insolitamente caldo rispetto al proprio comportamento nel periodo 2013-2026.
 - **Formula:**  
   $$z_t(x,y,t) = \frac{L(x,y,t) - \mu_P(x,y)}{\sigma_P(x,y)}$$
-  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) \geq 1.0\right]$$
+  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) > 1.0\right]$$
 - **Come si legge:** l'overlay non segnala semplicemente le superfici più calde. Segnala i luoghi in cui l'anno selezionato è alto rispetto al comportamento normale dello stesso pixel.
 
 Dati principali: `gee_lst/Cluj-Napoca_LST_{year}_summer_median_30m.tif`, `hotspots/hotspot_temporal_{year}_zgt1p0.tif`, `csv_info/LST_yearly_input_summary_median_30m.csv`.
@@ -353,7 +393,8 @@ Questa vista passa dalla lettura di un singolo anno alla storia completa 2013-20
 
 - **Cosa calcola:** la media estiva LST di lungo periodo per ciascun pixel.
 - **Formula:**  
-  $$\mu_P(x,y) = \frac{1}{N} \sum_{t=2013}^{2026} L(x,y,t), \qquad N = 14$$
+  $$\mu_P(x,y) = \frac{1}{N(x,y)} \sum_{t \in T(x,y)} L(x,y,t)$$
+- **Estati valide:** $T(x,y)$ sono le estati 2013-2026 con un'osservazione valida del pixel e $N(x,y)$ il loro numero; i pixel con meno di 3 estati valide non hanno climatologia. $\sigma_P(x,y)$ è la deviazione standard sulle stesse estati.
 - **Come si legge:** questo layer è il riferimento locale. Un valore caldo qui indica una superficie abitualmente calda, non necessariamente anomala.
 
 **Anomalia 2026**
@@ -365,17 +406,18 @@ Questa vista passa dalla lettura di un singolo anno alla storia completa 2013-20
 
 **Persistenza strutturale**
 
-- **Cosa calcola:** in quanti anni un pixel è rientrato nel 5% più caldo di Cluj-Napoca per quell'anno.
+- **Cosa calcola:** in quanti anni un pixel è rientrato nel 10% più caldo di Cluj-Napoca per quell'anno.
 - **Formula:**  
-  $$H_s(x,y,t) = \mathbb{1}\left[L(x,y,t) \geq P_{95}(L(\cdot,\cdot,t))\right]$$
+  $$H_s(x,y,t) = \mathbb{1}\left[L(x,y,t) > P_{90}(L(\cdot,\cdot,t))\right]$$
   $$P_s(x,y) = \sum_{t=2013}^{2026} H_s(x,y,t)$$
+- **Dominio:** $P_{90}$ è il 90° percentile della LST dell'anno sui pixel della città, acqua inclusa, quindi ogni anno segnala il 10% della città.
 - **Come si legge:** valori alti identificano luoghi di caldo cronico, cioè superfici che ricorrono spesso tra le più calde della città.
 
 **Persistenza temporale**
 
 - **Cosa calcola:** in quanti anni un pixel è stato insolitamente caldo rispetto alla propria storia.
 - **Formula:**  
-  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) \geq 1.0\right]$$
+  $$H_t(x,y,t) = \mathbb{1}\left[z_t(x,y,t) > 1.0\right]$$
   $$P_t(x,y) = \sum_{t=2013}^{2026} H_t(x,y,t)$$
 - **Come si legge:** valori alti indicano luoghi in cui il comportamento termico si discosta spesso dalla normalità locale. Un luogo può essere strutturalmente caldo ma non temporalmente anomalo se è caldo in modo stabile e ricorrente.
 
@@ -392,7 +434,7 @@ Questa vista spiega il contesto fisico 2026 che aiuta a interpretare l'accumulo 
 
 **Passaggio di normalizzazione**
 
-- **Cosa calcola:** riscalare ogni layer di input dentro il confine di Cluj-Napoca su un intervallo comune 0-1 prima di combinarli.
+- **Cosa calcola:** riscalare ogni layer di input su un intervallo comune 0-1 prima di combinarli. $\Omega$ è l'insieme dei pixel della città, acqua esclusa.
 - **Formula:**  
   $$X_{\mathrm{norm}}(x,y) = \frac{X(x,y) - \min_{\Omega} X}{\max_{\Omega} X - \min_{\Omega} X}$$
 - **Come si legge:** la normalizzazione rende LST, NDVI e Albedo confrontabili come input degli indici. Non trasforma questi valori in nuove unità fisiche.
@@ -419,11 +461,11 @@ Questa vista spiega il contesto fisico 2026 che aiuta a interpretare l'accumulo 
   $$\mathrm{HRI}(x,y) = L_{\mathrm{norm}}(x,y) - \alpha_{\mathrm{norm}}(x,y)$$
 - **Come si legge:** valori positivi evidenziano luoghi dove caldo elevato e bassa riflettenza coincidono. L'albedo è la quota di luce solare riflessa dalla superficie.
 
-Le mappe autonome di NDVI e albedo mantengono la griglia nativa Sentinel-2 a 10 m. UHEI, HVI e HRI restano sulla griglia termica Landsat a 30 m: prima di calcolare questi indici, le celle a 10 m vengono aggregate con una media areale, così la componente termica non viene presentata come se contenesse informazione a 10 m.
+Le mappe autonome di NDVI e albedo mantengono la griglia nativa Sentinel-2 a 10 m. UHEI, HVI e HRI restano sulla griglia termica Landsat a 30 m: prima di calcolare questi indici, le celle dell'albedo a 10 m vengono aggregate con una media areale e l'NDVI è ricampionato in modo bilineare, così la componente termica non viene presentata come se contenesse informazione a 10 m.
 
 NDVI e Albedo restano disponibili come layer autonomi perché gli indici compositi devono essere interpretati attraverso le loro componenti.
 
-Dati principali: `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI_2026_summer_30m.tif`, `HRI_2026_summer_30m.tif`, `NDVI_2026_summer_10m.tif`, `Albedo_2026_summer_10m.tif`, `csv_info/composite_indices_2026_summary.csv`.
+Dati principali: `webapp_rasters/UHEI_2026_summer_30m.tif`, `HVI_2026_summer_30m.tif`, `HRI_2026_summer_30m.tif`, `NDVI_2026_summer_10m.tif`, `NDVI_2026_summer_30m.tif`, `Albedo_2026_summer_10m.tif`, `Albedo_2026_summer_30m.tif`, `water_mask_2026_30m.tif`, `csv_info/composite_indices_2026_summary.csv`.
 
 ### Vista 4: Giorno e notte
 
@@ -434,12 +476,13 @@ Questa vista usa il prodotto MODIS a 1 km, più grossolano, per descrivere l'esc
 - **Cosa calcola:** la differenza tra LST MODIS diurna e notturna per ogni cella da 1 km.
 - **Formula:**  
   $$\Delta L(x,y) = L_{\mathrm{day}}(x,y) - L_{\mathrm{night}}(x,y)$$
+- **Compositi:** $L_{\mathrm{day}}$ e $L_{\mathrm{night}}$ sono le medie dei compositi MODIS MOD11A2 a 8 giorni che iniziano tra il 1 giugno e il 31 agosto 2026.
 - **Quali celle sono mostrate:** tutte le celle da 1 km che toccano il confine della città, tagliate lungo il confine sulla mappa. Le celle di bordo includono anche una parte di territorio esterno. Le celle senza un valore MODIS valido (soprattutto acqua) sono tratteggiate come "dato non disponibile". Mappa, scatter plot e numero di celle indicato nella vista usano le stesse celle.
 - **Come si legge:** valori alti indicano una maggiore escursione tra giorno e notte. Valori bassi possono indicare superfici che trattengono calore, ma anche aree che si scaldano meno durante il giorno e quindi hanno meno calore da perdere di notte.
 
 **Relazioni scatter**
 
-- **Cosa calcolano:** la relazione tra delta giorno-notte e albedo oppure NDVI nelle stesse celle da 1 km.
+- **Cosa calcolano:** la relazione tra delta giorno-notte e albedo oppure NDVI nelle stesse celle da 1 km; l'albedo a 30 m e l'NDVI a 10 m sono mediati su ogni cella.
 - **Formula:**  
   $$r = \frac{\sum_i (X_i - \bar{X})(\Delta L_i - \overline{\Delta L})}{\sqrt{\sum_i (X_i - \bar{X})^2}\sqrt{\sum_i (\Delta L_i - \overline{\Delta L})^2}}$$
 - **Come si leggono:** `X` è albedo oppure NDVI. La correlazione sintetizza direzione e intensità della relazione; la selezione collegata tra mappa e scatter mantiene il punto statistico legato alla sua cella geografica.
@@ -470,16 +513,29 @@ Dati principali: `webapp_vectors/districts_enriched_2026.geojson`, `src/data/dis
 
 ## Inventario dei dati
 
-La cartella dati fa parte dell'applicazione pubblicata perché GitHub Pages serve il progetto come sito statico. Le cartelle principali sono:
+La cartella dati fa parte dell'applicazione pubblicata perché l'app è servita come sito statico. Le cartelle principali sono:
 
 - `webapp/data/gee_lst/`: GeoTIFF annuali Landsat LST per il periodo 2013-2026, inclusi raster di mediana, media e conteggio osservazioni valide.
-- `webapp/data/webapp_rasters/`: layer pubblici derivati, inclusi LST 2026, NDVI, Albedo, UHEI, HVI, HRI, climatologia, anomalia, persistenza e delta giorno-notte.
+- `webapp/data/webapp_rasters/`: layer pubblici derivati, inclusi LST 2026, NDVI, Albedo, UHEI, HVI, HRI, climatologia, anomalia, persistenza, delta giorno-notte e maschera dell'acqua.
 - `webapp/data/hotspots/`: maschere annuali di hotspot strutturale e temporale, più combinazioni di persistenza e cronico/anomalo.
 - `webapp/data/webapp_vectors/`: confine di Cluj-Napoca derivato e poligoni dei cartiere arricchiti (con campo `name`).
 - `webapp/data/csv_info/`: statistiche annuali, sintesi hotspot, sintesi degli indici compositi e CSV per gli scatter plot.
-- `webapp/data/csv_data_download/`: metadati CSV pensati per download o documentazione lato utente.
+- `webapp/data/csv_data_download/`: elenco delle scene Landsat (data, satellite, quota di pixel validi) e disponibilità mensile dei dati di input 2026.
 
 Due file sorgente funzionano anche come registri dati per il frontend: `webapp/src/data/layers.js` definisce metadati dei layer e URL dei raster, mentre `webapp/src/data/districts.js` contiene le metriche dei 28 cartiere usate nella Vista 5 (generate con `npm run build:metrics`).
+
+## Pipeline dati
+
+I file di `webapp/data/` sono prodotti dal notebook [`code/00_data_pipeline.ipynb`](https://github.com/TALEA-platform/historysuhi/blob/main/code/00_data_pipeline.ipynb) del repository HistorySUHI, con il preset di città `"Cluj-Napoca"`. Il notebook scrive lo script di esportazione Google Earth Engine, controlla i file esportati, calcola tutti gli indicatori con il dominio di calcolo descritto sopra, verifica i risultati e li impacchetta con la struttura di `webapp/data/`. Passaggi e requisiti sono descritti nel [README di HistorySUHI](https://github.com/TALEA-platform/historysuhi#pipeline-dati).
+
+- Input: LST Landsat 8/9 Collection 2 Level 2 2013-2026, NDVI e albedo Sentinel-2 2026, differenza giorno-notte MODIS MOD11A2 2026, maschera dell'acqua ESA WorldCover, confine della città e i 28 cartiere.
+- Griglia: EPSG:32634, rettangolo di download 23.47, 46.67, 23.74, 46.89 (longitudine/latitudine); griglia a 30 m di 715 x 839 pixel, origine 688140 / 5196600; le griglie a 10 m di albedo e acqua dividono ogni cella da 30 m in 3 x 3.
+
+Dopo aver copiato un nuovo pacchetto in `webapp/data/`, si rigenerano da `webapp/` i file che il frontend ricava dai dati:
+
+- `npm run build:metrics`: metriche delle aree in `src/data/districts.js`;
+- `npm run build:legends`: intervalli delle legende in `src/data/legendRanges.js`;
+- `python scripts/build_yearly_stats.py`: statistiche annuali della città per la Vista 1 in `src/data/yearlyStats.js`.
 
 ## Limiti
 
@@ -489,9 +545,9 @@ I buchi di osservazione satellitare sono mantenuti come celle senza dato e non i
 
 Le scale delle legende sono calcolate per ogni città (clamping a percentili in `webapp/scripts/build_legend_ranges.mjs`, scritto in `webapp/src/data/legendRanges.js`), quindi i colori non sono confrontabili tra le app di Marsiglia, Riga, Cluj-Napoca e Bologna: vanno confrontati i valori, non i colori.
 
-Le soglie hotspot sono convenzioni analitiche: top 5% per il caldo strutturale e z-score temporale `>= 1.0` per l'anomalia temporale. L'app non include densità di popolazione, indici di vulnerabilità, età degli edifici, esiti sanitari o overlay sociali; l'uso per policy deve quindi combinare queste mappe con dataset demografici e ambientali locali.
+Le soglie hotspot sono convenzioni analitiche: top 10% per il caldo strutturale e z-score temporale `> 1.0` per l'anomalia temporale. Lo z-score spaziale, gli hotspot strutturali e UHEI, HVI e HRI sono relativi alla città (vedi Dominio di calcolo) e non sono confrontabili in assoluto con altre città. L'app non include densità di popolazione, indici di vulnerabilità, età degli edifici, esiti sanitari o overlay sociali; l'uso per policy deve quindi combinare queste mappe con dataset demografici e ambientali locali.
 
-## Repository e deploy
+## Struttura del repository
 
 Il repository è una singola applicazione React + Vite dentro `webapp/`. Le aree sorgente principali sono:
 
@@ -504,8 +560,4 @@ Il repository è una singola applicazione React + Vite dentro `webapp/`. Le aree
 - `webapp/scripts/`: script di utilità: preparazione della distribuzione, metriche per area (`npm run build:metrics`), scale delle legende (`npm run build:legends`), statistiche annuali e generazione delle coppie CSV.
 - `webapp/docs/`: logo e asset statici importati dall'app.
 
-Percorsi generati o solo locali includono `webapp/node_modules/`, `webapp/dist/` e i file `*.log` dei server locali (tutti ignorati da git). Non sono file sorgente analitici. L'app pubblica è distribuita su GitHub Pages usando le impostazioni in `webapp/package.json`, `webapp/vite.config.js` e `webapp/scripts/prepare-dist.mjs`; la build copia `webapp/data` in `dist/data`, scrive `.nojekyll` e crea un fallback `404.html` per le rotte. `npm run deploy` esegue la build e pubblica `dist/` sul branch `gh-pages`; l'app è servita su <https://talea.comune.bologna.it/historysuhi-cluj-napoca/>.
-
-## Licenza
-
-Questo repository è rilasciato con licenza MIT. Vedi [`LICENSE`](LICENSE).
+Percorsi generati o solo locali includono `webapp/node_modules/`, `webapp/dist/` e i file `*.log` dei server locali (tutti ignorati da git). Non sono file sorgente analitici.

@@ -163,7 +163,7 @@ export const view2Layers = {
     title: "Aree cronicamente calde",
     subtitle: "Zone che in molti anni rientrano tra quelle con la temperatura di superficie più alta della città",
     description:
-      "Mostra quante volte ogni punto è rientrato nel **top 5% delle aree con la temperatura di superficie più alta** di Cluj-Napoca. In questa lettura, 'cronico' indica una criticità ripetuta nello spazio urbano, anno dopo anno.",
+      "Mostra quante volte ogni punto è rientrato nel **top 10% delle aree con la temperatura di superficie più alta** di Cluj-Napoca. In questa lettura, 'cronico' indica una criticità ripetuta nello spazio urbano, anno dopo anno.",
     explanation: "Serve a riconoscere le zone che spesso hanno la temperatura di superficie più alta della città, anche quando non risultano anomale rispetto alla propria storia.",
     details: [
       "Il numero può arrivare a 14 perché la visualizzazione copre 14 estati, dal 2013 al 2026.",
@@ -198,13 +198,13 @@ export const view2Layers = {
     id: "chronicVsAnomalous2025",
     title: "Caldo cronico e anomalie 2026",
     subtitle: "Distingue criticità storiche e criticità emerse nel 2026",
-    description: "Incrocia le aree nel top 5% delle temperature del 2026 con le anomalie dello stesso anno. Serve a distinguere le criticità storiche da quelle emerse nell'ultimo anno disponibile.",
+    description: "Incrocia le aree nel top 10% delle temperature del 2026 con le anomalie dello stesso anno. Serve a distinguere le criticità storiche da quelle emerse nell'ultimo anno disponibile.",
     explanation:
       "Arancio indica caldo cronico; viola indica anomalia del 2026; il colore più scuro indica entrambe le condizioni nello stesso luogo.",
     details: [
-      "Cronico significa che il punto è nel **top 5% delle aree con la temperatura di superficie più alta** dell'anno selezionato (2026).",
+      "Cronico significa che il punto è nel **top 10% delle aree con la temperatura di superficie più alta** dell'anno selezionato (2026).",
       "Anomalo 2026 significa che nel 2026 il punto è stato **anomalo rispetto alla propria storia**.",
-      "La classe entrambe segnala luoghi già critici che nel 2026 sono stati anche fuori dal normale.",
+      "La classe entrambe segnala luoghi nel top 10% del 2026 che nello stesso anno sono stati anche fuori dal loro normale.",
     ],
     inspectNote: "Questa classe combina due letture: caldo strutturale rispetto alla città e anomalia del 2026 rispetto alla storia del punto.",
     legendTitle: "4 classi",
@@ -219,7 +219,7 @@ export const view2Layers = {
     id: "structuralVsTemporal",
     title: "Caldo cronico e caldo anomalo",
     subtitle: "Distingue le zone da sempre calde da quelle spesso anomale",
-    description: "Incrocia, sull'intero periodo 2013-2026, quante volte una zona è stata nel **top 5% delle aree con la temperatura di superficie più alta** e quante volte è stata **anomala rispetto alla propria storia**.",
+    description: "Incrocia, sull'intero periodo 2013-2026, quante volte una zona è stata nel **top 10% delle aree con la temperatura di superficie più alta** e quante volte è stata **anomala rispetto alla propria storia**.",
     explanation: "",
     details: [
       "La tinta arancio aumenta con gli anni di caldo cronico.",
