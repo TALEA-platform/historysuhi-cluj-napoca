@@ -113,7 +113,7 @@ export function MethodologyDrawer() {
             "La risoluzione a 30 m legge isolati e porzioni urbane, non singoli oggetti piccoli. La mappa giorno-notte è ancora più generale, a 1 km di risoluzione.",
             "I dati per cartier sono medie: aiutano il confronto, ma non cancellano le differenze interne a ogni quartiere.",
             "Nella Vista 3 l'acqua è esclusa dall'esposizione complessiva al caldo e dai due indici di approfondimento (pixel da 30 m coperti almeno per metà da acqua secondo ESA WorldCover): senza verde e poco riflettente, risulterebbe esposta al caldo pur non essendolo. Anche le medie per zona di questi indici considerano solo la terraferma.",
-            `L'ortofoto di sfondo usa ${ORTHOPHOTO_AVAILABLE_YEARS_LABEL} per Cluj-Napoca. È una base di immagine contestuale, non una serie storica di ortofoto anno per anno: tutte le estati sono mostrate sulla stessa immagine attuale, limitata all'estensione della mappa di Cluj-Napoca.`,
+            `L'ortofoto di sfondo usa le immagini attuali Esri World Imagery per Cluj-Napoca. È una base di immagine contestuale, non una serie storica di ortofoto anno per anno: tutte le estati sono mostrate sulla stessa immagine attuale, limitata all'estensione della mappa di Cluj-Napoca.`,
           ],
         },
         availableData: {

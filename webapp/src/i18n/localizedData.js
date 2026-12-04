@@ -464,6 +464,7 @@ const romanianLayerOverrides = {
         "Albastrul și verdele indică suprafețe mai reci; portocaliul și roșul indică suprafețe foarte calde.",
         "Această hartă permite compararea anilor cu ajutorul cursorului Compară.",
         "Spre deosebire de al doilea strat, aici se citește valoarea temperaturii, nu relația cu media anuală a orașului.",
+        "Zonele hașurate înseamnă date indisponibile: în această locație satelitul nu a colectat observații valide de vară în anul selectat.",
       ],
       legendTitle: "Temperatura suprafeței",
       legend: ["printre cele mai reci", "mai rece", "intermediar", "cald", "foarte cald", "printre cele mai calde"],
@@ -482,7 +483,8 @@ const romanianLayerOverrides = {
       details: [
         "Anii diferiți nu sunt comparați direct aici: fiecare an este recalibrat la propria medie urbană.",
         "O zonă poate apărea roșie chiar într-un an neextrem dacă temperatura ei este peste media restului orașului în acel an.",
-        "Zonele hașurate înseamnă date indisponibile.",
+        "Folosiți-o pentru a înțelege diferențele dintre cartiere și zonele urbane în același an selectat.",
+        "Zonele hașurate înseamnă date indisponibile: în această locație satelitul nu a colectat observații valide de vară în anul selectat.",
       ],
       valueInfo:
         "Când activați valorile, numărul nu este o temperatură. Este o **abatere standardizată**: 0 înseamnă aproape de media anuală a orașului, valori pozitive indică temperatură peste medie, valori negative sub medie.",
@@ -534,6 +536,7 @@ const romanianLayerOverrides = {
       details: [
         "Numărul indică în câte veri acel punct a fost anomal față de el însuși.",
         "Anomaliile rare nu înseamnă automat temperaturi scăzute; pot indica și temperaturi ridicate, dar stabile.",
+        "Valoarea maximă observată în aceste date este de 6 ani: nu toate cele 14 veri au produs anomalii în același loc.",
       ],
       legendTitle: "Persistența anomaliilor",
       legend: ["0 ani", "1 an", "2 ani", "3 ani", "4 ani", "5-6 ani"],
